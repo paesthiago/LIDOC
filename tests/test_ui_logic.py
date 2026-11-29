@@ -222,3 +222,66 @@ def test_presets_roundtrip(tmp_path, monkeypatch):
     assert c2.current_preset() == "reproducible" and c2.temperature_by_attempt == (0.0,)
     c2.image_format = "jpeg"
     assert c2.current_preset() == "custom"
+
+
+# ── CER / WER ────────────────────────────────────────────────────────────────
+
+def _dp_lev(a, b):
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def test_edit_distance_known_values():
+    assert runs.edit_distance("kitten", "sitting") == 3
+    assert runs.edit_distance("", "abc") == 3
+    assert runs.edit_distance("abc", "") == 3
+    assert runs.edit_distance("igual", "igual") == 0
+    assert runs.edit_distance(["a", "b", "c"], ["a", "c"]) == 1
+
+
+def test_edit_distance_matches_reference_dp_on_random_strings():
+    import random
+    rng = random.Random(7)
+    for _ in range(300):
+        a = "".join(rng.choice("abcà ") for _ in range(rng.randint(0, 40)))
+        b = "".join(rng.choice("abcà ") for _ in range(rng.randint(0, 40)))
+        assert runs.edit_distance(a, b) == _dp_lev(a, b), (a, b)
+
+
+def test_edit_distance_long_text_is_fast():
+    import time
+    a = ("O processo administrativo foi instaurado em 2019. " * 200)
+    b = a.replace("instaurado", "instaurada").replace("2019", "2O19")
+    t0 = time.time()
+    assert runs.edit_distance(a, b) == 400
+    assert time.time() - t0 < 2
+
+
+def test_normalize_ignores_markup_figures_and_spacing():
+    raw = "# Título\n\n**Ação**  aprovada.\n\n![gráfico](images/x.png)\n<table><tr><td>1</td><td>2</td></tr></table>"
+    assert runs.normalize_for_metrics(raw) == "Título Ação aprovada. 1 2"
+
+
+def test_evaluate_run_cer_wer(tmp_path):
+    d = make_run(tmp_path, pages=[
+        ("a.pdf", 1, "ok", "A ação foi aprovada."),
+        ("a.pdf", 2, "ok", "sem correção"),
+    ])
+    runs.save_correction(d, "a.pdf", 1, "A ação foi aprovada pelo conselho.")
+    res = runs.evaluate_run(runs.load_run(d))
+    assert res["summary"]["pages"] == 1                       # page 2 has no reference
+    r = res["rows"][0]
+    assert r["ref_words"] == 6 and r["word_edits"] == 3
+    assert r["char_edits"] == len(" pelo conselho")
+    assert res["summary"]["wer"] == pytest.approx(3 / 6)
+    assert "a.pdf;1;ok" in runs.evaluation_csv(res)
+
+
+def test_evaluate_run_without_corrections(tmp_path):
+    res = runs.evaluate_run(runs.load_run(make_run(tmp_path)))
+    assert res["summary"]["pages"] == 0 and res["rows"] == []

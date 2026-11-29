@@ -402,6 +402,111 @@ def diff_html(a: str, b: str) -> tuple[str, str]:
     return "".join(oa), "".join(ob)
 
 
+# ── Accuracy against human corrections (CER / WER) ────────────────────────────
+
+def edit_distance(a, b) -> int:
+    """Levenshtein distance between two sequences (strings or lists of tokens).
+
+    Bit-parallel algorithm (Myers 1999 / Hyyrö 2003) using Python's big integers:
+    O(len(b)) big-int operations, fast enough for whole pages without extra packages.
+    """
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    m = len(a)
+    peq: dict = {}
+    for i, c in enumerate(a):
+        peq[c] = peq.get(c, 0) | (1 << i)
+    mask = (1 << m) - 1
+    last = 1 << (m - 1)
+    pv, mv, score = mask, 0, m
+    for c in b:
+        eq = peq.get(c, 0)
+        xv = eq | mv
+        xh = (((eq & pv) + pv) ^ pv) | eq
+        ph = (mv | ~(xh | pv)) & mask
+        mh = pv & xh
+        if ph & last:
+            score += 1
+        elif mh & last:
+            score -= 1
+        ph = ((ph << 1) | 1) & mask
+        mh = (mh << 1) & mask
+        pv = (mh | ~(xv | ph)) & mask
+        mv = ph & xv
+    return score
+
+
+_MD_FIGURE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+
+
+def normalize_for_metrics(text: str) -> str:
+    """Text used for CER/WER: Markdown/HTML formatting and figures removed, Unicode NFC,
+    whitespace collapsed. Case and accents are kept (they are OCR errors)."""
+    t = _MD_FIGURE_RE.sub(" ", text or "")
+    t = plain_text(t)
+    t = unicodedata.normalize("NFC", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def text_errors(reference: str, hypothesis: str) -> dict:
+    """Edit counts of one page: characters and words (after `normalize_for_metrics`)."""
+    ref, hyp = normalize_for_metrics(reference), normalize_for_metrics(hypothesis)
+    rw, hw = ref.split(), hyp.split()
+    return {
+        "ref_chars": len(ref), "char_edits": edit_distance(ref, hyp),
+        "ref_words": len(rw), "word_edits": edit_distance(rw, hw),
+    }
+
+
+def evaluate_run(run: Run) -> dict:
+    """CER/WER of the model's ORIGINAL text against the human-corrected text of each corrected page.
+
+    Pages without a correction have no reference and are ignored. Returns
+    ``{"rows": [...], "summary": {...}}`` — rows sorted worst page first. The summary has the
+    micro-average (total edits / total reference length, the usual corpus-level CER/WER) and the
+    mean and median of the per-page rates.
+    """
+    rows = []
+    for p in run.pages:
+        if p.corrected is None:
+            continue
+        e = text_errors(p.corrected, p.text)
+        rows.append({
+            "file": p.file, "page": p.page, "status": p.status, **e,
+            "cer": (e["char_edits"] / e["ref_chars"]) if e["ref_chars"] else (0.0 if not e["char_edits"] else 1.0),
+            "wer": (e["word_edits"] / e["ref_words"]) if e["ref_words"] else (0.0 if not e["word_edits"] else 1.0),
+        })
+    rows.sort(key=lambda r: -r["cer"])
+    n = len(rows)
+    rc, rw = sum(r["ref_chars"] for r in rows), sum(r["ref_words"] for r in rows)
+    ec, ew = sum(r["char_edits"] for r in rows), sum(r["word_edits"] for r in rows)
+
+    def median(vals: list) -> float:
+        s = sorted(vals)
+        return 0.0 if not s else (s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2)
+
+    summary = {
+        "pages": n, "ref_chars": rc, "ref_words": rw,
+        "cer": (ec / rc) if rc else 0.0, "wer": (ew / rw) if rw else 0.0,
+        "cer_mean": (sum(r["cer"] for r in rows) / n) if n else 0.0,
+        "wer_mean": (sum(r["wer"] for r in rows) / n) if n else 0.0,
+        "cer_median": median([r["cer"] for r in rows]), "wer_median": median([r["wer"] for r in rows]),
+    }
+    return {"rows": rows, "summary": summary}
+
+
+def evaluation_csv(result: dict) -> str:
+    """Per-page CER/WER table as CSV (UTF-8, ';' separator for Excel in pt-BR)."""
+    cols = ["file", "page", "status", "ref_chars", "char_edits", "cer", "ref_words", "word_edits", "wer"]
+    lines = [";".join(cols)]
+    for r in sorted(result["rows"], key=lambda r: (r["file"], r["page"])):
+        lines.append(";".join(f"{r[c]:.6f}".replace(".", ",") if isinstance(r[c], float) else str(r[c]).replace(";", ",")
+                              for c in cols))
+    return "\n".join(lines) + "\n"
+
+
 # ── PDF inspection (for the file table) ────────────────────────────────────────
 
 def pdf_info(path: Path | str, sample_pages: int = 3) -> dict:

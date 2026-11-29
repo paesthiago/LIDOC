@@ -1,6 +1,8 @@
 """History: previous runs (open, download, compare two runs)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import streamlit as st
 
 import runs
@@ -53,7 +55,38 @@ def render() -> None:
         st.caption(t("h.select_hint"))
 
     st.divider()
+    _accuracy(paths_)
+    st.divider()
     _compare(paths_)
+
+
+def _accuracy(paths_: list[str]) -> None:
+    """CER/WER of a run against the pages corrected by hand in Review."""
+    st.subheader(t("h.acc.title"))
+    st.caption(t("h.acc.help"))
+    path = st.selectbox(t("h.acc.run"), paths_, key="acc_run", format_func=run_label)
+    res = _evaluate_cached(path, _run_signature(path), load_run(path))
+    sm = res["summary"]
+    if not sm["pages"]:
+        st.info(t("h.acc.none"))
+        return
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric(t("h.acc.pages"), sm["pages"])
+    m2.metric("CER", f"{sm['cer'] * 100:.2f} %")
+    m3.metric("WER", f"{sm['wer'] * 100:.2f} %")
+    m4.metric(t("h.acc.chars"), f"{sm['ref_chars']:,}")
+    st.caption(t("h.acc.detail", cm=f"{sm['cer_mean'] * 100:.2f}", cmed=f"{sm['cer_median'] * 100:.2f}",
+                 wm=f"{sm['wer_mean'] * 100:.2f}", wmed=f"{sm['wer_median'] * 100:.2f}"))
+    st.dataframe([{t("r.doc"): r["file"], t("h.col.page"): r["page"], "CER (%)": round(r["cer"] * 100, 2),
+                   "WER (%)": round(r["wer"] * 100, 2), t("h.acc.chars"): r["ref_chars"]} for r in res["rows"]],
+                 hide_index=True, use_container_width=True)
+    st.download_button(t("h.acc.csv"), runs.evaluation_csv(res).encode("utf-8-sig"),
+                       file_name=f"{Path(path).name}_cer_wer.csv", mime="text/csv", key="acc_csv")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _evaluate_cached(path: str, sig: tuple, _run: "runs.Run") -> dict:
+    return runs.evaluate_run(_run)
 
 
 def _compare(paths_: list[str]) -> None:

@@ -253,6 +253,23 @@ TEXTS: dict[str, dict[str, str]] = {
     "h.col.format": {"pt": "Imagem", "en": "Image"},
     "h.select_hint": {"pt": "Selecione uma linha para abrir, baixar ou comparar.", "en": "Select a row to open, download or compare."},
     "h.open": {"pt": "Abrir para revisão", "en": "Open for review"},
+    "h.acc.title": {"pt": "Acurácia do OCR (CER / WER)", "en": "OCR accuracy (CER / WER)"},
+    "h.acc.help": {"pt": "Compara o texto original do modelo com o texto que você corrigiu em ② Revisar (a referência). "
+                         "Só páginas corrigidas entram. CER = erros de caractere, WER = erros de palavra; formatação "
+                         "Markdown/HTML e figuras são ignoradas; maiúsculas e acentos contam.",
+                   "en": "Compares the model's original text with the text you corrected in ② Review (the reference). "
+                         "Only corrected pages count. CER = character errors, WER = word errors; Markdown/HTML "
+                         "formatting and figures are ignored; case and accents count."},
+    "h.acc.run": {"pt": "Execução", "en": "Run"},
+    "h.acc.none": {"pt": "Esta execução não tem páginas corrigidas. Corrija páginas em ② Revisar para usá-las como referência.",
+                   "en": "This run has no corrected pages. Correct pages in ② Review to use them as the reference."},
+    "h.acc.pages": {"pt": "Páginas de referência", "en": "Reference pages"},
+    "h.acc.chars": {"pt": "Caracteres de referência", "en": "Reference characters"},
+    "h.acc.detail": {"pt": "Média por página — CER {cm} % (mediana {cmed} %), WER {wm} % (mediana {wmed} %). "
+                           "CER e WER acima são a razão entre o total de erros e o total de referência.",
+                     "en": "Per-page mean — CER {cm} % (median {cmed} %), WER {wm} % (median {wmed} %). "
+                           "CER and WER above are total errors divided by total reference length."},
+    "h.acc.csv": {"pt": "Baixar CSV por página", "en": "Download per-page CSV"},
     "h.compare": {"pt": "Comparar duas execuções", "en": "Compare two runs"},
     "h.compare_help": {"pt": "Ex.: com e sem ancoragem, ou Q4_K_M × Q8_0. Só as páginas presentes nas duas são comparadas.",
                        "en": "E.g. with and without anchoring, or Q4_K_M vs Q8_0. Only pages present in both are compared."},
