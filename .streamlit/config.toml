@@ -1,0 +1,20 @@
+[theme]
+base = "dark"
+primaryColor = "#60A5FA"
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#E2E8F0"
+
+[browser]
+# Streamlit sends anonymous usage statistics to its servers by default.
+# Disabled so that nothing leaves the machine (local-only processing).
+gatherUsageStats = false
+
+[client]
+# Hide Streamlit's "Deploy" button (it offers to publish the app to the cloud)
+toolbarMode = "minimal"
+
+[server]
+# Largest PDF accepted by "Adicionar PDFs" (MB). Uploads go from the browser to this
+# computer's app only (127.0.0.1); the default 200 MB is too small for scanned archives.
+maxUploadSize = 2048

@@ -1,0 +1,13 @@
+﻿.git
+.gitignore
+.vscode
+__pycache__
+*.pyc
+data/
+*.md
+settings.json
+dist/
+build/
+.build-venv/
+.lidoc_port
+.olmocr_port

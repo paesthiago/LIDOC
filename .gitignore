@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.build-venv/
+
+# Build output
+build/
+dist/
+*.spec
+
+# Per-computer state — never commit (paths, hardware settings, local data)
+settings.json
+.lidoc_port
+.olmocr_port
+
+# Documents, results and heavy binaries stay on the machine
+data/*
+!data/.gitkeep
+models/
+bin/
+poppler/
+*.gguf
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

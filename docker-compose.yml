@@ -1,0 +1,25 @@
+# Optional container mode. The recommended way to run on Windows is natively
+# (streamlit run app.py), because only then can the app start/stop the Windows
+# llama-server.exe itself. In container mode:
+#   1. start llama-server on the host yourself, bound so the container can reach it
+#      (e.g. --host 0.0.0.0) AND protected with --api-key <key>;
+#   2. put the same key in LLAMA_API_KEY below.
+services:
+  app:
+    build: .
+    ports:
+      # Bound to 127.0.0.1: the dashboard (and the documents it shows) is only
+      # reachable from this computer, not from other machines on the network.
+      - "127.0.0.1:8501:8501"
+    volumes:
+      # Hot-reload: mount source code into the container (PDFs go in ./data)
+      - .:/app
+    environment:
+      # Bridge container -> host llama-server
+      - API_URL=http://host.docker.internal:1234/v1
+      - MANAGE_SERVER=false
+      - DATA_DIR=/app/data
+      - LLAMA_API_KEY=${LLAMA_API_KEY:-}
+    extra_hosts:
+      # Ensures host.docker.internal resolves on Linux hosts too
+      - "host.docker.internal:host-gateway"
