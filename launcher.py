@@ -154,7 +154,7 @@ def _selftest() -> int:
 
     def app_modules():
         for m in ("config", "paths", "engines", "mineru", "runs", "model_catalog", "worker",
-                  "document_processor", "ocr_service", "anchor", "i18n"):
+                  "document_processor", "ocr_service", "anchor", "i18n", "tool_catalog"):
             __import__(m)
 
     check("numpy / pandas / pyarrow tables", tables)

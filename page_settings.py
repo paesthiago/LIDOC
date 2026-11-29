@@ -30,7 +30,9 @@ def render() -> None:
     _profile(busy)
     new_paths = _paths(busy)
     engine_id = _engine(busy, new_paths.get("model_path", config.model_path))
+    import ui_tools
     import ui_models
+    ui_tools.render(busy)
     ui_models.render(busy)
 
     with st.expander(t("st.advanced"), expanded=False):

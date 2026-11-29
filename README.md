@@ -28,8 +28,21 @@ repository name (e.g. MinerU2.5-Pro-**2605** > 2604, PaddleOCR-VL-**1.6** > 1.5)
 Hub's modification date, which README edits change. Pick the quantization, click **Baixar**
 (progress, speed, cancel; an interrupted download resumes), then **Usar este modelo** fills in
 the paths, saves and restarts the server. Files go to `models\<repo>\` next to the program
-(`LIDOC_MODELS_DIR` overrides; `HF_ENDPOINT` selects a Hugging Face mirror). This is the only
-feature that uses the internet, only when clicked, and no document is sent.
+(`LIDOC_MODELS_DIR` overrides; `HF_ENDPOINT` selects a Hugging Face mirror).
+
+**Configurações → Baixar programas necessários** installs the two other pieces a new computer needs,
+straight from their official GitHub releases (LIDOC does not redistribute them):
+
+| Program | Source | Goes to |
+|---|---|---|
+| **llama-server** (llama.cpp) — CUDA 12.4 for NVIDIA, Vulkan for AMD / Intel / any GPU, or CPU | `ggml-org/llama.cpp` | `bin\llama-<backend>\` |
+| **Poppler** for Windows (GPL) | `oschwartz10612/poppler-windows` | `poppler\<release>\` |
+
+The right build for the detected GPU is pre-selected. Each download is verified against the SHA-256
+published by GitHub and extracted with zip-slip protection; **Usar este** then fills in and saves the path.
+
+These two features (models and programs) are the only ones that use the internet, only when clicked,
+and no document is ever sent.
 
 Models downloaded by hand also work: put the model **and** its `mmproj` file in a folder
 (e.g. `models\` next to the exe); *Detectar automaticamente* lists every supported model it

@@ -19,7 +19,7 @@ APP_FILES = ["app.py", "config.py", "paths.py", "llama_service.py", "worker.py",
              "ocr_service.py", "anchor.py", "styles.py", "i18n.py", "runs.py", "ui_helpers.py",
              "page_process.py", "page_review.py", "page_search.py", "page_history.py",
              "page_settings.py", "page_advanced.py", "engines.py", "mineru.py", "model_catalog.py",
-             "ui_models.py"]
+             "ui_models.py", "tool_catalog.py", "ui_tools.py"]
 
 
 def make_icon(path: Path) -> None:
@@ -74,7 +74,8 @@ def _install(staged: Path, out: Path) -> None:
         "This folder can be copied to any Windows computer (Python is included).\r\n"
         "On a new computer the app looks for llama-server, the OCR model (.gguf + mmproj)\r\n"
         "and Poppler automatically; anything missing can be chosen in Settings -> Paths,\r\n"
-        "and models can be downloaded in Settings -> Baixar modelos.\r\n"
+        "or downloaded in Settings -> Baixar programas necessarios (llama-server, Poppler)\r\n"
+        "and Settings -> Baixar modelos.\r\n"
         "Paths are saved per computer in settings.json (next to the exe).\r\n\r\n"
         "PDF folders can go in data\\ (or drag PDFs onto the Process page).\r\n", encoding="utf-8")
 

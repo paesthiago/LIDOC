@@ -359,6 +359,34 @@ TEXTS: dict[str, dict[str, str]] = {
     "dl.used": {"pt": "Modelo configurado — ligue o servidor na barra lateral.",
                 "en": "Model configured — turn the server on in the sidebar."},
     "dl.used_restarted": {"pt": "Modelo configurado e servidor reiniciado.", "en": "Model configured and server restarted."},
+    "tl.title": {"pt": "Baixar programas necessários", "en": "Download required programs"},
+    "tl.note": {"pt": "Verificar e baixar acessa github.com, direto das páginas oficiais de cada projeto — nenhum "
+                      "documento é enviado. Os arquivos vão para as pastas {bin} (llama-server) e {poppler} (Poppler) "
+                      "do programa; o LIDOC não distribui esses programas.",
+                "en": "Checking and downloading contacts github.com, straight from each project's official page — no "
+                      "document is sent. Files go to the program's {bin} (llama-server) and {poppler} (Poppler) "
+                      "folders; LIDOC does not redistribute these programs."},
+    "tl.llama": {"pt": "llama-server (llama.cpp) — roda o modelo na sua placa de vídeo",
+                 "en": "llama-server (llama.cpp) — runs the model on your graphics card"},
+    "tl.llama_help": {"pt": "Placa detectada: {gpu}. CUDA é para NVIDIA; Vulkan funciona em AMD, Intel e também em "
+                            "NVIDIA. CPU só se não houver placa compatível (bem mais lento).",
+                      "en": "Detected GPU: {gpu}. CUDA is for NVIDIA; Vulkan works on AMD, Intel and NVIDIA too. "
+                            "CPU only if there is no compatible GPU (much slower)."},
+    "tl.poppler": {"pt": "Poppler — converte as páginas do PDF em imagens",
+                   "en": "Poppler — turns PDF pages into images"},
+    "tl.poppler_help": {"pt": "Versão para Windows mantida pela comunidade (licença GPL).",
+                        "en": "Windows build maintained by the community (GPL license)."},
+    "tl.backend": {"pt": "Versão para a sua placa", "en": "Build for your hardware"},
+    "tl.rec": {"pt": "recomendado", "en": "recommended"},
+    "tl.check": {"pt": "Verificar versão mais recente", "en": "Check latest version"},
+    "tl.checking": {"pt": "Consultando o GitHub…", "en": "Asking GitHub…"},
+    "tl.check_failed": {"pt": "Não foi possível consultar o GitHub ({error}).",
+                        "en": "Could not reach GitHub ({error})."},
+    "tl.install": {"pt": "Baixar e instalar ({size})", "en": "Download and install ({size})"},
+    "tl.extracting": {"pt": "Verificando e extraindo os arquivos…", "en": "Verifying and extracting the files…"},
+    "tl.installed": {"pt": "Instalado neste computador", "en": "Installed on this computer"},
+    "tl.use": {"pt": "Usar este", "en": "Use this one"},
+    "tl.used": {"pt": "Caminho configurado e salvo.", "en": "Path configured and saved."},
     "r.badge.blocks": {"pt": "{n} blocos", "en": "{n} blocks"},
     "st.det_time": {"pt": "Busca concluída em {sec} s.", "en": "Search finished in {sec} s."},
     "st.det_server": {"pt": "llama-server encontrados (melhor primeiro para esta GPU {gpu})",
