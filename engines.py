@@ -101,6 +101,9 @@ class Engine:
     server_flags: tuple = ()                     # extra llama-server flags
     description: dict = field(default_factory=dict)  # {"pt": …, "en": …}
     prompt_editable: bool = True
+    # Message order: prompt text before the image. olmOCR 2 is trained and served this way
+    # (allenai/olmocr pipeline.py; the olmOCR 2 report standardized on "text first").
+    text_first: bool = False
 
     def first_temp(self, schedule: tuple) -> list:
         temps = list(schedule) or [0.1]
@@ -114,7 +117,7 @@ ENGINES: dict[str, Engine] = {
         id="olmocr", label="olmOCR 2", hints=("olmocr",), kind="page",
         default_prompt=OLMOCR_PROMPT, render_longest=1288,
         resize=lambda im: resize_longest(im, 1288),
-        parse="olmocr_yaml", supports_rotation=True, figure_markup=True,
+        parse="olmocr_yaml", supports_rotation=True, figure_markup=True, text_first=True,
         description={
             "pt": "Uma requisição por página. Markdown com tabelas em HTML e fórmulas em LaTeX; corrige páginas "
                   "giradas; marca figuras. Modelo de 7B (mais lento, mais VRAM).",

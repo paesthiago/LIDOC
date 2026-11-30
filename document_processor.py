@@ -330,7 +330,7 @@ class DocumentProcessor:
             try:
                 raw, attempt_stats = await self._process_page(
                     image_to_send, prompt=full_prompt, temperature=temp, stop_event=stop_event,
-                    resize=engine.resize, overrides=engine.sampling,
+                    resize=engine.resize, overrides=engine.sampling, text_first=engine.text_first,
                 )
             except InterruptedError:
                 raise
@@ -491,6 +491,7 @@ class DocumentProcessor:
         resize: Optional[Callable] = None,
         overrides: Optional[dict] = None,
         max_tokens: Optional[int] = None,
+        text_first: Optional[bool] = None,
     ) -> tuple[str, dict]:
         """Runs one streaming inference request and collects text + telemetry.
 
@@ -504,7 +505,7 @@ class DocumentProcessor:
         start_time = time.time()
         stream, stats = await self.ocr_service.process_image(page_image, prompt=prompt, temperature=temperature,
                                                              resize=resize, overrides=overrides,
-                                                             max_tokens=max_tokens)
+                                                             max_tokens=max_tokens, text_first=text_first)
         parts: list[str] = []
         finish_reason = None
 

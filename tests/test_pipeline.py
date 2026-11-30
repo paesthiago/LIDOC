@@ -66,11 +66,11 @@ class FakeOCRService:
         self.calls = []  # (image, prompt, temperature)
 
     async def process_image(self, image, prompt=None, temperature=None, resize=None, overrides=None,
-                            max_tokens=None):
+                            max_tokens=None, text_first=None):
         self.calls.append((image.copy(), prompt, temperature))       # image as passed by the app
         sent = resize(image) if resize is not None else image          # image as it would go over the wire
         self.kwargs = getattr(self, "kwargs", []) + [{"overrides": overrides, "max_tokens": max_tokens,
-                                                      "sent_size": sent.size}]
+                                                      "sent_size": sent.size, "text_first": text_first}]
         item = self.script.pop(0) if len(self.script) > 1 else self.script[0]
         if isinstance(item, Exception):
             raise item
@@ -287,3 +287,13 @@ def test_worker_writes_md_log_and_config(pdf_path, monkeypatch):
     assert {r.page_num for r in results} == {1, 2}
     # No leftover pre-sliced JPEGs in the images folder
     assert not list((out_dir / "images").glob("*.jpg"))
+
+
+def test_pipeline_passes_text_first_for_olmocr(pdf_path, tmp_path, monkeypatch):
+    from config import config as _cfg
+    monkeypatch.setattr(_cfg, "engine", "olmocr")
+    svc = FakeOCRService([("---\nprimary_language: pt\nis_rotation_valid: true\nrotation_correction: 0\n"
+                           "is_table: false\nis_diagram: false\n---\nTexto", "stop")])
+    proc = DocumentProcessor(svc, dpi=72)
+    asyncio.run(proc.process_single_page(pdf_path, 1, tmp_path / "img"))
+    assert svc.kwargs[0]["text_first"] is True

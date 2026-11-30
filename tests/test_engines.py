@@ -278,3 +278,35 @@ def test_mineru_through_document_processor(pdf, tmp_path, monkeypatch):
     assert text.startswith("Olá mundo.") and "![image](images/doc_p1_fig2.png)" in text
     assert (img_dir / "doc_p1_fig2.png").exists()
     assert stats["engine"] == "mineru" and stats["status"] == "ok" and len(stats["blocks"]) == 2
+
+
+# ── Message order (text before image for olmOCR 2) ───────────────────────────
+
+def _capture_request(engine_id, monkeypatch):
+    import asyncio
+    from PIL import Image as _Img
+    import ocr_service
+    from config import config as _cfg
+    monkeypatch.setattr(_cfg, "engine", engine_id)
+    svc = ocr_service.OCRService(base_url="http://127.0.0.1:9/v1")
+    seen = {}
+
+    async def fake_exec(kwargs):
+        seen.update(kwargs)
+        return None
+    monkeypatch.setattr(svc, "_execute_completion", fake_exec)
+    asyncio.run(svc.process_image(_Img.new("RGB", (300, 400), "white"), prompt="P"))
+    return [part["type"] for part in seen["messages"][0]["content"]]
+
+
+def test_olmocr_sends_text_before_image(monkeypatch):
+    # Official allenai/olmocr pipeline.py builds [text, image_url]; the olmOCR 2 report
+    # standardized on "text first" after finding a train/inference order mismatch.
+    assert engines.ENGINES["olmocr"].text_first is True
+    assert _capture_request("olmocr", monkeypatch) == ["text", "image_url"]
+
+
+def test_other_engines_keep_image_first(monkeypatch):
+    for eid in ("mineru", "paddleocr_vl", "glm_ocr"):
+        assert engines.ENGINES[eid].text_first is False
+        assert _capture_request(eid, monkeypatch) == ["image_url", "text"]
