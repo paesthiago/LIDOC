@@ -285,3 +285,60 @@ def test_evaluate_run_cer_wer(tmp_path):
 def test_evaluate_run_without_corrections(tmp_path):
     res = runs.evaluate_run(runs.load_run(make_run(tmp_path)))
     assert res["summary"]["pages"] == 0 and res["rows"] == []
+
+
+# ── Legibility classification ────────────────────────────────────────────────
+
+def test_legibility_save_load_and_clear(tmp_path):
+    d = make_run(tmp_path)
+    runs.save_legibility(d, "a.pdf", 1, "partial")
+    runs.save_legibility(d, "a.pdf", 2, "illegible")
+    run = runs.load_run(d)
+    assert run.get("a.pdf", 1).legibility == "partial"
+    assert run.get("a.pdf", 2).legibility == "illegible"
+    assert run.get("b.pdf", 1).legibility is None
+    runs.save_legibility(d, "a.pdf", 2, None)
+    assert runs.load_run(d).get("a.pdf", 2).legibility is None
+    with pytest.raises(ValueError):
+        runs.save_legibility(d, "a.pdf", 1, "talvez")
+
+
+def test_evaluation_excludes_illegible_and_splits_by_class(tmp_path):
+    d = make_run(tmp_path, pages=[
+        ("a.pdf", 1, "ok", "texto certo"),
+        ("a.pdf", 2, "ok", "texto qase certo"),
+        ("a.pdf", 3, "ok", "lixo inventado pelo modelo"),
+        ("a.pdf", 4, "ok", "sem referencia"),
+    ])
+    runs.save_correction(d, "a.pdf", 1, "texto certo")
+    runs.save_correction(d, "a.pdf", 2, "texto quase certo")
+    runs.save_correction(d, "a.pdf", 3, "x")                 # has a correction but is illegible
+    runs.save_legibility(d, "a.pdf", 1, "legible")
+    runs.save_legibility(d, "a.pdf", 2, "partial")
+    runs.save_legibility(d, "a.pdf", 3, "illegible")
+    res = runs.evaluate_run(runs.load_run(d))
+    sm = res["summary"]
+    assert sm["pages"] == 2                                   # illegible page left out of CER/WER
+    assert {r["page"] for r in res["rows"]} == {1, 2}
+    assert sm["by_legibility"]["legible"]["cer"] == 0
+    assert sm["by_legibility"]["partial"]["cer"] == pytest.approx(1 / len("texto quase certo"))
+    assert sm["classified"] == {"legible": 1, "partial": 1, "illegible": 1}
+    assert sm["classified_total"] == 3
+    assert sm["illegible_output_chars_mean"] == len("lixo inventado pelo modelo")
+    assert "legibility" in runs.evaluation_csv(res).splitlines()[0]
+    assert ";partial;" in runs.evaluation_csv(res)
+
+
+def test_wilson_interval():
+    lo, hi = runs.wilson_interval(0, 10)
+    assert lo == 0 and 0.27 < hi < 0.29
+    lo, hi = runs.wilson_interval(5, 10)
+    assert lo == pytest.approx(1 - hi)
+    assert runs.wilson_interval(0, 0) == (0.0, 0.0)
+
+
+def test_zip_includes_legibility(tmp_path):
+    d = make_run(tmp_path)
+    runs.save_legibility(d, "a.pdf", 1, "legible")
+    names = zipfile.ZipFile(io.BytesIO(runs.zip_run(runs.load_run(d)))).namelist()
+    assert "legibility.json" in names

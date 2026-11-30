@@ -28,6 +28,10 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 CORRECTIONS_DIR = "corrections"
+# Human legibility classification of each page (made from the page image, before reading
+# the model output). Illegible pages have no possible reference text and are left out of CER/WER.
+LEGIBILITY_FILE = "legibility.json"
+LEGIBILITY = ("legible", "partial", "illegible")
 
 
 # ── Run model ──────────────────────────────────────────────────────────────────
@@ -40,6 +44,7 @@ class PageRecord:
     text: str
     stats: dict = field(default_factory=dict)
     corrected: Optional[str] = None  # human correction, if any
+    legibility: Optional[str] = None  # "legible" | "partial" | "illegible" (human classification)
 
     @property
     def final_text(self) -> str:
@@ -140,10 +145,12 @@ def load_run(run_dir: Path | str) -> Run:
                 key = (r.get("file", "?"), int(r.get("page", 0)))
                 stats = {k: v for k, v in r.items() if k not in ("file", "page", "status", "text")}
                 records[key] = PageRecord(key[0], key[1], r.get("status", "ok"), r.get("text") or "", stats)
+    legibility = _load_legibility(run_dir)
     for rec in records.values():
         cp = _correction_path(run_dir, rec.file, rec.page)
         if cp.exists():
             rec.corrected = cp.read_text(encoding="utf-8")
+        rec.legibility = legibility.get(rec.file, {}).get(str(rec.page))
     pages = sorted(records.values(), key=lambda p: (p.file, p.page))
     return Run(run_dir, config, pages)
 
@@ -182,6 +189,35 @@ def save_correction(run_dir: Path | str, file: str, page: int, text: str) -> Pat
     return p
 
 
+def _load_legibility(run_dir: Path) -> dict:
+    """{file: {"page": "legible"|"partial"|"illegible"}} — unknown values are ignored."""
+    try:
+        data = json.loads((Path(run_dir) / LEGIBILITY_FILE).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {f: {str(k): v for k, v in (pages or {}).items() if v in LEGIBILITY}
+            for f, pages in data.items() if isinstance(pages, dict)}
+
+
+def save_legibility(run_dir: Path | str, file: str, page: int, value: Optional[str]) -> None:
+    """Sets (or, with None, clears) the legibility class of one page."""
+    if value is not None and value not in LEGIBILITY:
+        raise ValueError(f"unknown legibility class: {value}")
+    run_dir = Path(run_dir)
+    data = _load_legibility(run_dir)
+    pages = data.setdefault(file, {})
+    if value is None:
+        pages.pop(str(page), None)
+    else:
+        pages[str(page)] = value
+    data = {f: p for f, p in data.items() if p}
+    tmp = run_dir / (LEGIBILITY_FILE + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, run_dir / LEGIBILITY_FILE)
+
+
 def delete_correction(run_dir: Path | str, file: str, page: int) -> None:
     p = _correction_path(Path(run_dir), file, page)
     if p.exists():
@@ -216,7 +252,7 @@ def zip_run(run: Run) -> bytes:
                 for fp in base.rglob("*"):
                     if fp.is_file():
                         z.write(fp, f"{sub}/{fp.relative_to(base).as_posix()}")
-        for name in ("run_config.json", "run_log.jsonl"):
+        for name in ("run_config.json", "run_log.jsonl", LEGIBILITY_FILE):
             if (run.path / name).exists():
                 z.write(run.path / name, name)
     return buf.getvalue()
@@ -470,11 +506,11 @@ def evaluate_run(run: Run) -> dict:
     """
     rows = []
     for p in run.pages:
-        if p.corrected is None:
+        if p.corrected is None or p.legibility == "illegible":
             continue
         e = text_errors(p.corrected, p.text)
         rows.append({
-            "file": p.file, "page": p.page, "status": p.status, **e,
+            "file": p.file, "page": p.page, "status": p.status, "legibility": p.legibility or "", **e,
             "cer": (e["char_edits"] / e["ref_chars"]) if e["ref_chars"] else (0.0 if not e["char_edits"] else 1.0),
             "wer": (e["word_edits"] / e["ref_words"]) if e["ref_words"] else (0.0 if not e["word_edits"] else 1.0),
         })
@@ -494,12 +530,42 @@ def evaluate_run(run: Run) -> dict:
         "wer_mean": (sum(r["wer"] for r in rows) / n) if n else 0.0,
         "cer_median": median([r["cer"] for r in rows]), "wer_median": median([r["wer"] for r in rows]),
     }
+    # CER/WER separately by legibility class ("" = not classified)
+    by_leg = {}
+    for cat in ("legible", "partial", ""):
+        sub_rows = [r for r in rows if r["legibility"] == cat]
+        if sub_rows:
+            rc_, rw_ = sum(r["ref_chars"] for r in sub_rows), sum(r["ref_words"] for r in sub_rows)
+            by_leg[cat or "unclassified"] = {
+                "pages": len(sub_rows),
+                "cer": sum(r["char_edits"] for r in sub_rows) / rc_ if rc_ else 0.0,
+                "wer": sum(r["word_edits"] for r in sub_rows) / rw_ if rw_ else 0.0,
+            }
+    summary["by_legibility"] = by_leg
+    # Share of each class among classified pages, and model output on illegible pages
+    classified = [p for p in run.pages if p.legibility]
+    summary["classified"] = {c: sum(p.legibility == c for p in classified) for c in LEGIBILITY}
+    summary["classified_total"] = len(classified)
+    illegible = [p for p in classified if p.legibility == "illegible"]
+    summary["illegible_output_chars_mean"] = (
+        sum(len(normalize_for_metrics(p.text)) for p in illegible) / len(illegible)) if illegible else 0.0
     return {"rows": rows, "summary": summary}
+
+
+def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a proportion k/n (Wilson, 1927)."""
+    if n <= 0:
+        return 0.0, 0.0
+    p = k / n
+    den = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / den
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / den
+    return max(0.0, centre - half), min(1.0, centre + half)
 
 
 def evaluation_csv(result: dict) -> str:
     """Per-page CER/WER table as CSV (UTF-8, ';' separator for Excel in pt-BR)."""
-    cols = ["file", "page", "status", "ref_chars", "char_edits", "cer", "ref_words", "word_edits", "wer"]
+    cols = ["file", "page", "status", "legibility", "ref_chars", "char_edits", "cer", "ref_words", "word_edits", "wer"]
     lines = [";".join(cols)]
     for r in sorted(result["rows"], key=lambda r: (r["file"], r["page"])):
         lines.append(";".join(f"{r[c]:.6f}".replace(".", ",") if isinstance(r[c], float) else str(r[c]).replace(";", ",")

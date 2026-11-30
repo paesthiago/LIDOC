@@ -216,6 +216,21 @@ TEXTS: dict[str, dict[str, str]] = {
     "r.failed": {"pt": "Esta página não pôde ser processada: {error}", "en": "This page could not be processed: {error}"},
     "r.download_md": {"pt": "Baixar {name}.md", "en": "Download {name}.md"},
     "r.details": {"pt": "Detalhes técnicos da página", "en": "Page technical details"},
+    "r.leg.label": {"pt": "Legibilidade (pela imagem)", "en": "Legibility (from the image)"},
+    "r.leg.help": {"pt": "Classifique olhando só a imagem, antes de ler o texto do modelo. Ilegível = mais da metade "
+                         "do texto não pode ser lida; essas páginas ficam fora do CER/WER. Clique de novo para limpar.",
+                   "en": "Classify from the image only, before reading the model output. Illegible = more than half "
+                         "of the text cannot be read; such pages are left out of CER/WER. Click again to clear."},
+    "r.leg.legible": {"pt": "Legível", "en": "Legible"},
+    "r.leg.partial": {"pt": "Parcialmente legível", "en": "Partly legible"},
+    "r.leg.illegible": {"pt": "Ilegível", "en": "Illegible"},
+    "r.blind": {"pt": "Classificar antes", "en": "Classify first"},
+    "r.blind_help": {"pt": "Esconde o texto do modelo até a legibilidade da página ser classificada, para que a "
+                           "qualidade da extração não influencie a classificação.",
+                     "en": "Hides the model output until the page legibility is classified, so the extraction "
+                           "quality cannot influence the decision."},
+    "r.blind_wait": {"pt": "Classifique a legibilidade da página (à esquerda) para ver o texto do modelo.",
+                     "en": "Classify the page legibility (on the left) to see the model output."},
     "r.badge.ok": {"pt": "OK", "en": "OK"},
     "r.badge.partial": {"pt": "Parcial", "en": "Partial"},
     "r.badge.failed": {"pt": "Falhou", "en": "Failed"},
@@ -270,6 +285,14 @@ TEXTS: dict[str, dict[str, str]] = {
                      "en": "Per-page mean — CER {cm} % (median {cmed} %), WER {wm} % (median {wmed} %). "
                            "CER and WER above are total errors divided by total reference length."},
     "h.acc.csv": {"pt": "Baixar CSV por página", "en": "Download per-page CSV"},
+    "h.acc.by_leg": {"pt": "Por legibilidade", "en": "By legibility"},
+    "h.acc.leg": {"pt": "Legibilidade", "en": "Legibility"},
+    "h.acc.unclassified": {"pt": "Não classificada", "en": "Not classified"},
+    "h.acc.shares": {"pt": "Páginas classificadas —", "en": "Classified pages —"},
+    "h.acc.illegible": {"pt": "{n} página(s) ilegível(is) fora do CER/WER; o modelo produziu nelas, em média, {chars} "
+                              "caracteres (texto possivelmente inventado).",
+                        "en": "{n} illegible page(s) left out of CER/WER; on them the model produced {chars} "
+                              "characters on average (possibly invented text)."},
     "h.compare": {"pt": "Comparar duas execuções", "en": "Compare two runs"},
     "h.compare_help": {"pt": "Ex.: com e sem ancoragem, ou Q4_K_M × Q8_0. Só as páginas presentes nas duas são comparadas.",
                        "en": "E.g. with and without anchoring, or Q4_K_M vs Q8_0. Only pages present in both are compared."},

@@ -51,7 +51,7 @@ def _run_signature(path: str) -> tuple:
     """Changes whenever the run log grows or a correction is saved/removed."""
     p = Path(path)
     sig = []
-    for f in (p / "run_log.jsonl", p / "run_config.json"):
+    for f in (p / "run_log.jsonl", p / "run_config.json", p / runs.LEGIBILITY_FILE):
         try:
             sig.append(f.stat().st_mtime_ns)
         except OSError:

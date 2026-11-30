@@ -92,7 +92,7 @@ def render() -> None:
         n_prob = sum(p.is_problem for p in run.doc_pages(f))
         return f"{f}  ·  {len(run.doc_pages(f))} " + t("p.col.pages").lower() + (f"  ·  ⚠ {n_prob}" if n_prob else "")
 
-    f1, f2, f3 = st.columns([3, 3, 1.4])
+    f1, f2, f4, f3 = st.columns([3, 3, 1.6, 1.4])
     with f1:
         file = st.selectbox(t("r.doc"), files, index=files.index(st.session_state["rv_file"]),
                             key=f"rv_doc_{st.session_state['rv_file']}", format_func=doc_label)
@@ -104,6 +104,9 @@ def render() -> None:
                                        format_func=lambda k: t(f"r.filter.{k}")) or "all"
         if new_flt != flt:
             st.rerun()
+    with f4:
+        st.markdown("<div class='btn-align'></div>", unsafe_allow_html=True)
+        st.toggle(t("r.blind"), key="rv_blind", help=t("r.blind_help"))
     with f3:
         st.markdown("<div class='btn-align'></div>", unsafe_allow_html=True)
         name = Path(file).stem
@@ -173,6 +176,8 @@ def _badges(p: runs.PageRecord) -> str:
     out = [f"<span class='badge b-{p.status}'>{t('r.badge.' + p.status)}</span>"]
     if p.corrected is not None:
         out.append(f"<span class='badge b-corrected'>{t('r.badge.corrected')}</span>")
+    if p.legibility:
+        out.append(f"<span class='badge b-info'>{t('r.leg.' + p.legibility)}</span>")
     if s.get("rotation_applied"):
         out.append(f"<span class='badge b-info'>{t('r.badge.rotated', deg=s['rotation_applied'])}</span>")
     if s.get("blocks"):                                   # MinerU: layout blocks instead of retries
@@ -203,7 +208,16 @@ def _page_view(run: runs.Run, p: runs.PageRecord) -> None:
                                 f"style='width:{zoom}%'></div>", unsafe_allow_html=True)
             else:
                 st.warning(t("r.pdf_missing", path=short_path(pdf, keep=3)))
+        leg = st.segmented_control(t("r.leg.label"), list(runs.LEGIBILITY), default=p.legibility,
+                                   format_func=lambda v: t("r.leg." + v), key=f"leg_{p.file}_{p.page}",
+                                   help=t("r.leg.help"))
+        if leg != p.legibility:
+            runs.save_legibility(run.path, p.file, p.page, leg)
+            st.rerun()
     with right:
+        if st.session_state.get("rv_blind") and not p.legibility:
+            st.info(t("r.blind_wait"))
+            return
         tab_text, tab_md, tab_fix = st.tabs([t("r.tab.text"), t("r.tab.markdown"), t("r.tab.correct")])
         text = p.final_text
         with tab_text:

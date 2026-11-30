@@ -77,6 +77,23 @@ def _accuracy(paths_: list[str]) -> None:
     m4.metric(t("h.acc.chars"), f"{sm['ref_chars']:,}")
     st.caption(t("h.acc.detail", cm=f"{sm['cer_mean'] * 100:.2f}", cmed=f"{sm['cer_median'] * 100:.2f}",
                  wm=f"{sm['wer_mean'] * 100:.2f}", wmed=f"{sm['wer_median'] * 100:.2f}"))
+    by_leg = sm.get("by_legibility") or {}
+    if set(by_leg) - {"unclassified"} or sm.get("classified_total"):
+        st.markdown("**" + t("h.acc.by_leg") + "**")
+        st.dataframe([{t("h.acc.leg"): t("r.leg." + k) if k != "unclassified" else t("h.acc.unclassified"),
+                       t("h.acc.pages"): v["pages"], "CER (%)": round(v["cer"] * 100, 2),
+                       "WER (%)": round(v["wer"] * 100, 2)} for k, v in by_leg.items()],
+                     hide_index=True, use_container_width=True)
+        n = sm["classified_total"]
+        shares = []
+        for c in runs.LEGIBILITY:
+            k = sm["classified"][c]
+            lo, hi = runs.wilson_interval(k, n)
+            shares.append(f"{t('r.leg.' + c)}: {k}/{n} ({k / n * 100:.1f} %; IC95% {lo * 100:.1f}–{hi * 100:.1f} %)")
+        st.caption(t("h.acc.shares") + " " + " · ".join(shares))
+        if sm["classified"]["illegible"]:
+            st.caption(t("h.acc.illegible", n=sm["classified"]["illegible"],
+                         chars=f"{sm['illegible_output_chars_mean']:.0f}"))
     st.dataframe([{t("r.doc"): r["file"], t("h.col.page"): r["page"], "CER (%)": round(r["cer"] * 100, 2),
                    "WER (%)": round(r["wer"] * 100, 2), t("h.acc.chars"): r["ref_chars"]} for r in res["rows"]],
                  hide_index=True, use_container_width=True)
