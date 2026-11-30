@@ -15,9 +15,19 @@ from config import AppConfig  # noqa: E402
 EXE = ".exe" if os.name == "nt" else ""
 
 
+def fake_exe_bytes() -> bytes:
+    """Smallest file that passes paths.is_native_executable on x64 Windows (MZ + PE header)."""
+    head = bytearray(0x48)
+    head[:2] = b"MZ"
+    head[0x3C:0x40] = (0x40).to_bytes(4, "little")
+    head[0x40:0x44] = b"PE\x00\x00"
+    head[0x44:0x46] = (0x8664).to_bytes(2, "little")
+    return bytes(head)
+
+
 def touch(p: Path) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(b"x")
+    p.write_bytes(fake_exe_bytes() if p.suffix.lower() == ".exe" else b"x")
     return p
 
 
@@ -185,3 +195,27 @@ def test_v1_flat_settings_file_is_migrated(env):
                         encoding="utf-8")
     c = AppConfig()
     assert c.model_path == str(model) and c.temperature == 0.3 and c.gpu_layers == 20
+
+
+# ── executables must be real programs; %TEMP% is never scanned ─────────────────
+
+@pytest.mark.skipif(os.name != "nt", reason="PE check only on Windows")
+def test_placeholder_executables_are_rejected(tmp_path):
+    junk = tmp_path / "llama-server.exe"
+    junk.write_bytes(b"NEW")                        # what a test/aborted download leaves behind
+    assert not paths.is_native_executable(str(junk))
+    real = touch(tmp_path / "ok" / "llama-server.exe")
+    assert paths.is_native_executable(str(real))
+    arm = tmp_path / "arm" / "llama-server.exe"
+    arm.parent.mkdir()
+    arm.write_bytes(fake_exe_bytes()[:0x44] + (0x01C4).to_bytes(2, "little"))   # ARMv7 PE
+    assert not paths.is_native_executable(str(arm))
+
+
+def test_walk_skips_the_system_temp_folder(tmp_path, monkeypatch):
+    fake_temp = tmp_path / "Temp"
+    touch(fake_temp / "pytest-of-x" / "llama_test" / "llama-server.exe")
+    touch(tmp_path / "tools" / "llama-b1" / "llama-server.exe")
+    monkeypatch.setattr(paths.tempfile, "gettempdir", lambda: str(fake_temp))
+    found = [f for f in paths._walk(tmp_path, 3, hint=("llama",)) if f.name == "llama-server.exe"]
+    assert [f.parent.name for f in found] == ["llama-b1"]

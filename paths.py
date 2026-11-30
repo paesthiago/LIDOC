@@ -20,8 +20,10 @@ import platform
 import re
 import shutil
 import string
+import struct
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -79,6 +81,37 @@ def portable(p: str) -> str:
         return p
 
 
+# Windows PE machine types this computer can run natively (x64; ARM64 also runs x64 builds).
+_PE_MACHINES = {"AMD64": {0x8664}, "X86_64": {0x8664}, "ARM64": {0xAA64, 0x8664}}
+
+
+def is_native_executable(p: str) -> bool:
+    """True if `p` is a program this computer can start.
+
+    On Windows the file must be a real PE executable for this CPU (e.g. x64). This rejects
+    placeholder or truncated files named llama-server.exe / pdftoppm.exe, which Windows
+    refuses with WinError 216 ("This version of %1 is not compatible…").
+    Elsewhere any existing file is accepted.
+    """
+    if not p or not os.path.isfile(p):
+        return False
+    if not IS_WINDOWS:
+        return True
+    try:
+        with open(p, "rb") as f:
+            head = f.read(4096)
+        if head[:2] != b"MZ" or len(head) < 0x40:
+            return False
+        pe = struct.unpack_from("<I", head, 0x3C)[0]
+        if pe + 6 > len(head) or head[pe:pe + 4] != b"PE\x00\x00":
+            return False
+        machine = struct.unpack_from("<H", head, pe + 4)[0]
+    except (OSError, struct.error):
+        return False
+    allowed = _PE_MACHINES.get(platform.machine().upper(), {0x8664})
+    return machine in allowed
+
+
 def is_valid(kind: str, p: str) -> bool:
     if not p:
         return False
@@ -89,8 +122,9 @@ def is_valid(kind: str, p: str) -> bool:
 def poppler_ok(p: str) -> bool:
     """Empty is OK if pdftoppm is on PATH; otherwise the folder must contain it."""
     if not p:
-        return shutil.which("pdftoppm") is not None
-    return os.path.isfile(os.path.join(resolve(p), "pdftoppm" + EXE))
+        w = shutil.which("pdftoppm")
+        return w is not None and is_native_executable(w)
+    return is_native_executable(os.path.join(resolve(p), "pdftoppm" + EXE))
 
 
 # ── Bounded filesystem walk ────────────────────────────────────────────────────
@@ -120,6 +154,7 @@ def _walk(root: Path, max_depth: int, hint: tuple[str, ...] = (), hint_depth: in
     found without scanning whole drives deeply. Stops at `deadline`.
     """
     stack = [(root, max_depth)]
+    temp_dir = os.path.normcase(os.path.realpath(tempfile.gettempdir()))
     while stack:
         if deadline and time.time() > deadline:
             return
@@ -137,6 +172,8 @@ def _walk(root: Path, max_depth: int, hint: tuple[str, ...] = (), hint_depth: in
                 elif e.is_dir(follow_symlinks=False):
                     name = e.name.lower()
                     if name in _SKIP_DIRS or (name.startswith(".") and name not in (".lmstudio", ".cache")):
+                        continue
+                    if os.path.normcase(e.path) == temp_dir:      # never pick up leftovers in %TEMP%
                         continue
                     if hint and any(h in name for h in hint):
                         stack.append((Path(e.path), max(depth - 1, hint_depth)))
@@ -241,7 +278,8 @@ def find_llama_server(full_scan: bool = False, budget_sec: float = 6.0) -> list[
         for f in _walk(root, depth, hint=("llama",), hint_depth=4, deadline=deadline):
             if f.name.lower() == name:
                 found.append(str(f))
-    return sorted(_unique(found), key=_server_rank)
+    found = [f for f in _unique(found) if is_native_executable(f)]
+    return sorted(found, key=_server_rank)
 
 
 def _model_roots(full_scan: bool) -> list[tuple[Path, int]]:
@@ -368,7 +406,7 @@ def find_poppler(full_scan: bool = False, budget_sec: float = 6.0) -> list[str]:
         deadline = time.time() + budget_sec
         for root, depth in roots:
             for f in _walk(root, depth, hint=("poppler",), hint_depth=4, deadline=deadline):
-                if f.name.lower() == exe:
+                if f.name.lower() == exe and is_native_executable(str(f)):
                     found.append(str(f.parent))
     return _unique(found)
 

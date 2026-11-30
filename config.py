@@ -185,6 +185,8 @@ class AppConfig:
     def path_ok(self, name: str) -> bool:
         if name == "poppler_default_path":
             return paths.poppler_ok(self.poppler_default_path)
+        if name == "server_path":
+            return paths.is_native_executable(paths.resolve(self.server_path))
         return paths.is_valid(PATH_FIELDS[name][1], getattr(self, name))
 
     def missing_paths(self) -> list[str]:
